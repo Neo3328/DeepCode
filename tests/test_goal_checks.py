@@ -123,7 +123,7 @@ async def test_a_check_that_leaves_a_process_behind_still_reports_its_exit(
         (
             GoalCheckSpec(
                 requirement="x",
-                command=("sh", "-c", f"(sleep 5; touch {marker}) & echo hi; exit 0"),
+                command=("sh", "-c", "(sleep 5; touch left-behind) & echo hi; exit 0"),
             ),
         ),
         cwd=str(tmp_path),
@@ -702,7 +702,7 @@ def test_check_commands_are_split_and_shell_syntax_runs_in_bash() -> None:
 async def test_a_failing_stage_fails_a_piped_check(tmp_path) -> None:
     from cli.goal_runner import parse_check_command
 
-    command = parse_check_command(f'"{PY}" -c "raise SystemExit(1)" | cat')
+    command = parse_check_command(f'"{Path(PY).as_posix()}" -c "raise SystemExit(1)" | cat')
     (run,) = await run_checks((GoalCheckSpec("x", command),), cwd=str(tmp_path))
     assert run.exit_code == 1
 

@@ -833,6 +833,18 @@ def project_config_path(workspace: str | Path | None = None) -> Path:
     return _resolve_workspace_path(start) / _DEFAULT_CONFIG_FILENAME
 
 
+def settings_realpath(path: str) -> str:
+    """Keep absolute settings paths usable even if the cwd was removed."""
+    try:
+        return os.path.realpath(path)
+    except FileNotFoundError:
+        # Python 3.12 on Windows queries getcwd even for an absolute
+        # realpath. Preserve the spelling for the identity/stat checks.
+        if os.name != "nt" or not Path(path).is_absolute():
+            raise
+        return os.path.normpath(path)
+
+
 def deepcode_home() -> Path:
     """The fixed user config directory, independent of the cwd.
 
@@ -841,7 +853,8 @@ def deepcode_home() -> Path:
     the same idea as Codex's ``CODEX_HOME`` / Claude Code's ``~/.claude``.
     """
     env = os.environ.get(DEEPCODE_HOME_ENV)
-    return (Path(env).expanduser() if env else Path.home() / ".deepcode").resolve()
+    home = Path(env).expanduser() if env else Path.home() / ".deepcode"
+    return Path(settings_realpath(str(home)))
 
 
 def home_config_path() -> Path:

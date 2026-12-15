@@ -23,6 +23,7 @@ import shlex
 import signal
 import time
 from dataclasses import dataclass
+from pathlib import Path
 
 from core.agent_runtime.processes import start_process_group, terminate_process_tree
 
@@ -244,6 +245,11 @@ def _runnable(command: tuple[str, ...], env: dict[str, str] | None) -> list[str]
     if os.name != "nt":
         return argv
     found = shutil.which(argv[0], path=(env or os.environ).get("PATH"))
+    if not found and argv[0] == "sh":
+        # Git for Windows normally puts only cmd/ on PATH, not bin/sh.exe.
+        shell = Path(default_shell()).with_name("sh.exe")
+        if shell.is_file():
+            return [str(shell), *argv[1:]]
     if found and found.lower().endswith((".cmd", ".bat")):
         if any(character in _CMD_SPECIAL for part in argv[1:] for character in part):
             raise OSError(

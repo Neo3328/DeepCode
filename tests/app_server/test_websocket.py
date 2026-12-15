@@ -2,9 +2,8 @@ from __future__ import annotations
 
 import asyncio
 import json
+import multiprocessing
 from pathlib import Path
-import subprocess
-import sys
 import threading
 
 from aiohttp import ClientSession, WSServerHandshakeError, WSMsgType, web
@@ -17,6 +16,7 @@ from app_server.websocket import FrameQueue
 from cli.service_cli import start_service, stop_service
 from core.domain import TrustState
 from core.persistence.event_repository import EventRepository
+from tests.app_server.crash_worker import run_worker
 from tests.app_server.support import PausedFactory, auth, body, control_server
 from tests.test_turn_steering import _SteeringFactory
 
@@ -600,19 +600,12 @@ def test_process_crash_interrupts_running_work_without_repeating_it(
         files = ServiceFiles(tmp_path / "state.sqlite3")
         workspace = tmp_path / "workspace"
         workspace.mkdir()
-        process = subprocess.Popen(
-            [
-                sys.executable,
-                "-m",
-                "tests.app_server.crash_worker",
-                str(files.database),
-                *(["--pause-steer"] if steer_state == "pending" else []),
-            ],
-            cwd=Path(__file__).resolve().parents[2],
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
+        # Windows venv python.exe can be a redirector. Spawn owns a handle
+        # to the actual interpreter so both PID checks and kill target it.
+        process = multiprocessing.get_context("spawn").Process(
+            target=run_worker, args=(files.database, steer_state == "pending")
         )
+        process.start()
         try:
             async with asyncio.timeout(15):
                 while True:
@@ -622,7 +615,7 @@ def test_process_crash_interrupts_running_work_without_repeating_it(
                         )
                         break
                     except ServiceUnavailable:
-                        assert process.poll() is None
+                        assert process.is_alive()
                         await asyncio.sleep(0.05)
             record, token = files.read()
             assert record.pid == process.pid
@@ -695,7 +688,8 @@ def test_process_crash_interrupts_running_work_without_repeating_it(
                             "deliveryState"
                         ] == "accepted"
                     process.kill()
-                    await asyncio.to_thread(process.wait, timeout=5)
+                    await asyncio.to_thread(process.join, timeout=5)
+                    assert process.exitcode not in (None, 0)
                 restarted = await asyncio.to_thread(start_service, files, port=0)
                 assert restarted["instanceId"] != record.instance_id
                 record, token = files.read()
@@ -744,9 +738,9 @@ def test_process_crash_interrupts_running_work_without_repeating_it(
                         await asyncio.to_thread(ServiceClient(files).call, "status")
                     )["activeTurns"] == 0
         finally:
-            if process.poll() is None:
+            if process.is_alive():
                 process.kill()
-                await asyncio.to_thread(process.wait, timeout=5)
+                await asyncio.to_thread(process.join, timeout=5)
             if files.running():
                 await asyncio.to_thread(
                     stop_service, files, timeout=2, cancel_running=True

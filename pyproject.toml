@@ -4,6 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+asyncio_default_fixture_loop_scope = "function"
 pythonpath = ["."]
 # Emit thread stacks for a stalled test without changing its pass/fail budget.
 faulthandler_timeout = 60

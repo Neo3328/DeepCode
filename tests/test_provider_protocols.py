@@ -526,6 +526,13 @@ async def test_anthropic_wire_keeps_selected_key_and_capability_overrides(
                 ],
             )
             assert response.finish_reason == "error" and len(seen) == 1
+
+            provider._set_runtime_credential("rotated-key")
+            reply = await provider.chat([{"role": "user", "content": "again"}])
+            assert reply.content == "OK" and len(seen) == 2
+            rotated = {k.lower(): v for k, v in seen[1]["headers"].items()}
+            assert rotated["x-api-key"] == "rotated-key"
+            assert "authorization" not in rotated
         finally:
             await provider.aclose()
 

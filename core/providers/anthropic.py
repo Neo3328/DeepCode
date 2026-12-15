@@ -103,15 +103,24 @@ class AnthropicProvider(LLMProvider):
         client_kw: dict[str, Any] = {}
         if api_key:
             client_kw["api_key"] = api_key
-            client_kw["auth_token"] = ""
         if api_base:
             client_kw["base_url"] = api_base
         if extra_headers:
             client_kw["default_headers"] = extra_headers
         # Keep retries centralized in LLMProvider._run_with_retry to avoid retry amplification.
         client_kw["max_retries"] = 0
-        self._client = AsyncAnthropic(**client_kw)
+        # SDK 2.x changed the default key header to Bearer. Preserve the
+        # Messages gateway contract and read the live key after rotation.
+        class MessagesKeyClient(AsyncAnthropic):
+            @property
+            def auth_headers(self) -> dict[str, str]:
+                return {"X-Api-Key": self.api_key} if self.api_key else {}
+
+        client_type = MessagesKeyClient if api_key else AsyncAnthropic
+        self._client = client_type(**client_kw)
         if api_key:
+            # Older SDKs read ambient tokens even with an explicit key. New
+            # SDKs reject a second constructor credential, even an empty one.
             self._client.auth_token = None
 
     async def aclose(self) -> None:

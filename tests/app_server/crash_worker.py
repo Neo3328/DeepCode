@@ -2,7 +2,6 @@
 
 import asyncio
 from pathlib import Path
-import sys
 import threading
 
 from app_server.service import serve
@@ -29,17 +28,17 @@ class CheckpointFactory:
         return Session()
 
 
-if __name__ == "__main__":
+def run_worker(database: Path, pause_pending: bool) -> None:
     original_open = DeepCodeApplication.open
 
     def open_for_test(*args, **kwargs):
         app = original_open(*args, session_factory=CheckpointFactory(), **kwargs)
-        if "--pause-steer" in sys.argv:
+        if pause_pending:
             runtimes = app.turns.turn_inputs.session_runtimes
 
             def pause_steer(*_args, **_kwargs):
                 # The receipt is recorded; the mailbox has not taken it yet.
-                (Path(sys.argv[1]).parent / "steer-pending").touch()
+                (database.parent / "steer-pending").touch()
                 threading.Event().wait()
 
             runtimes.commit_input = pause_steer
@@ -48,4 +47,4 @@ if __name__ == "__main__":
     # Only this child process substitutes the Agent. Listener, leases, executor,
     # SQLite, Session files and restart recovery all use production code.
     DeepCodeApplication.open = staticmethod(open_for_test)
-    asyncio.run(serve(ServiceFiles(Path(sys.argv[1])), 0))
+    asyncio.run(serve(ServiceFiles(database), 0))

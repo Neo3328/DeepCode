@@ -220,11 +220,10 @@ class WorkflowService:
         with path.open("rb") as handle:
             raw = handle.read(max_bytes + 1)
         truncated = len(raw) > max_bytes
+        # Bound by original bytes, then normalize line endings for display only.
+        text = raw[:max_bytes].decode("utf-8", errors="replace")
         return ArtifactContent(
-            artifact,
-            raw[:max_bytes].decode("utf-8", errors="replace"),
-            truncated,
-            False,
+            artifact, text.replace("\r\n", "\n").replace("\r", "\n"), truncated, False
         )
 
     def interrupt(self, run_id: str) -> tuple[bool, WorkflowRun]:

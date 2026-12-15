@@ -264,6 +264,14 @@ def test_completed_workflow_projects_progress_and_bounded_artifact(
         preview = application.workflows.read_artifact(completed.artifacts[0].id)
         assert preview.content == "verified output\n"
         assert preview.truncated is False
+        path = _workspace / completed.artifacts[0].storage_path
+        raw = b"a\r\nb\rc\n"
+        path.write_bytes(raw)
+        bounded = application.workflows.read_artifact(preview.artifact.id, max_bytes=3)
+        assert bounded.content == "a\n" and bounded.truncated
+        full = application.workflows.read_artifact(preview.artifact.id)
+        assert full.content == "a\nb\nc\n"
+        assert path.read_bytes() == raw
         assert any(item.kind is ItemKind.WORKFLOW_STAGE for item in completed.items)
         assert all(
             item.status not in {ItemStatus.PENDING, ItemStatus.IN_PROGRESS}

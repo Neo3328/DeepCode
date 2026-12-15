@@ -375,20 +375,21 @@ def is_user_settings_path(raw: str, cwd: str | None = None) -> bool:
     there would keep it from ever being written. ``raw`` is read both ways a
     tool may read it: as a path, and as a ``file:`` URL.
     """
-    from core.config import home_config_path  # lazy: core.config is heavy
+    from core.config import home_config_path, settings_realpath
 
     try:
         settings_path = os.path.normpath(str(home_config_path()))
         # The path itself, and what it leads to when it is a link whose
         # target is not there yet.
+        resolved_settings = settings_realpath(settings_path)
         settings = {
             _file_identity(settings_path),
-            _file_identity(os.path.realpath(settings_path)),
+            _file_identity(resolved_settings),
         }
         inside = tuple(
             {
                 _file_name_key(spelling) + "/"
-                for spelling in (settings_path, os.path.realpath(settings_path))
+                for spelling in (settings_path, resolved_settings)
             }
         )
     except (OSError, ValueError, RuntimeError):
@@ -407,7 +408,7 @@ def is_user_settings_path(raw: str, cwd: str | None = None) -> bool:
                 continue
             # As the kernel resolves it, as a tool that tidies it first would,
             # and with links followed even when their target is not there yet.
-            for spelling in {joined, tidy, os.path.realpath(joined)}:
+            for spelling in {joined, tidy, settings_realpath(joined)}:
                 if _file_identity(spelling) in settings or _file_name_key(
                     spelling
                 ).startswith(inside):

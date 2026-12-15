@@ -5,6 +5,21 @@ from __future__ import annotations
 import pytest
 
 
+@pytest.fixture
+def make_symlink():
+    """Probe the actual link operation; never hide unexpected filesystem errors."""
+
+    def create(link, target, *, directory=False):
+        try:
+            link.symlink_to(target, target_is_directory=directory)
+        except OSError as exc:
+            if getattr(exc, "winerror", None) != 1314:
+                raise
+            pytest.skip("WinError 1314: symlink creation privilege unavailable")
+
+    return create
+
+
 # The longest a test's id may be. Ids are printed by ``pytest -v``, which is
 # how CI runs the tests.
 MAX_TEST_ID_CHARS = 1_000

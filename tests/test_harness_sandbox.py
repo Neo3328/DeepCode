@@ -320,12 +320,14 @@ def test_bwrap_masks_credential_locations_that_exist(monkeypatch, tmp_path):
     assert str(absent) not in argv
 
 
-def test_bwrap_masks_a_symlinked_store_where_it_really_is(monkeypatch, tmp_path):
+def test_bwrap_masks_a_symlinked_store_where_it_really_is(
+    monkeypatch, tmp_path, make_symlink
+):
     monkeypatch.setattr("core.harness.sandbox.sandbox_backend", lambda: "bwrap")
     real = tmp_path / "dotfiles" / "aws"
     real.mkdir(parents=True)
     linked = tmp_path / ".aws"
-    linked.symlink_to(real)
+    make_symlink(linked, real, directory=True)
     policy = SandboxPolicy(unreadable=(str(linked),))
 
     argv = wrap_shell_command("true", policy).argv

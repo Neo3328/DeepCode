@@ -255,14 +255,14 @@ def test_denylist_leaves_arguments_that_are_not_paths_alone():
     assert _decide(engine, "mcp_x_search", query=".env", options={"limit": 5}) is ALLOW
 
 
-def test_denylist_follows_symlinks(tmp_path):
+def test_denylist_follows_symlinks(tmp_path, make_symlink):
     secret = tmp_path / "home" / ".ssh" / "id_rsa"
     secret.parent.mkdir(parents=True)
     secret.write_text("not a real key")
     workspace = tmp_path / "proj"
     workspace.mkdir()
-    (workspace / "notes.txt").symlink_to(secret)
-    (workspace / "keys").symlink_to(secret.parent)
+    make_symlink(workspace / "notes.txt", secret)
+    make_symlink(workspace / "keys", secret.parent, directory=True)
     engine = PermissionEngine(mode=PermissionMode.FULL_AUTO, cwd=str(workspace))
 
     assert _decide(engine, "read", file_path="notes.txt") is DENY
