@@ -1,0 +1,22 @@
+ID,Area,Check,Status,Evidence,CheckedAt
+ACC-01,Source Baseline,Original 1181 zip files unchanged,PASS,"changed=0; missing=0",2026-12-15T17:07:04+08:00
+ACC-02,DC-01 Docs,Seven audit artifacts present,PASS,"6 docs + TASKS.md",2026-12-15T17:07:04+08:00
+ACC-03,Git Baseline,Repository has commit and tag,FAIL,"No .git in DeepCode-main",2026-12-15T17:07:04+08:00
+ACC-04,MCP Config,Settings and Codex TOML valid and consistent,PASS,"cloudflare-named; mcp.neooxy.ccwu.cc; port 62479; 1 deepcode section",2026-12-15T17:07:04+08:00
+ACC-05,MCP Secret,Tunnel token SecretStorage roundtrip,PASS,"secret_roundtrip=True; globalState domain set",2026-12-15T17:07:04+08:00
+ACC-06,Installed Extension,Extension bundle unchanged from backup,PASS,"SHA256 C543778B80B766C25A1B6D09236777317280901748BDFB0CC98AB1A3F63D4424",2026-12-15T17:07:04+08:00
+ACC-07,Local Bridge,Five local health requests,PASS,"5/5 HTTP 200",2026-12-15T17:09:00+08:00
+ACC-08,Cold Restart,DeepCode restart restores bridge and named tunnel,PASS,"listener in 6s; public health verified in log",2026-12-15T17:08:05+08:00
+ACC-09,Public Tunnel,Five public health requests via Clash,CONDITIONAL,"4/5 HTTP 200; one 502; transient TLS/QUIC retries",2026-12-15T17:09:00+08:00
+ACC-10,MCP Protocol,Initialize and tools/list over public URL,PASS,"initialize HTTP 200; deepcode-bridge 0.8.2; 35 tools; 18 computer-use",2026-12-15T17:09:30+08:00
+ACC-11,Python Baseline,Targeted suites,PASS_WITH_KNOWN_FAILURES,"383 passed; 11 failed; 67 skipped; full run not executed",2026-12-15T13:58:11+08:00
+ACC-12,Desktop Baseline,TypeScript/Vitest/build/Tauri/Cargo gates,PASS,"448 Vitest passed; cargo 5 passed; clippy/fmt/build passed",2026-12-15T13:45:00+08:00
+ACC-13,Installer Artifact,Existing NSIS artifact integrity,PASS,"29764997 bytes; SHA256 D060B72568F82116D8CECF6BDDE686635B423D331077C99240FD4D0339C108A6",2026-12-15T17:07:04+08:00
+ACC-14,Full Regression,Full pytest archive,NOT_VERIFIED,"4310 collected; full execution not completed",2026-12-15T13:48:39+08:00
+ACC-15,Clean Install,Live install and end-to-end use,NOT_VERIFIED,"Installer not installed on a clean machine",2026-12-15T17:07:04+08:00
+DC-01B-01,Git Baseline,Official worktree + frozen baseline,PENDING,"No repository; no tag/commit",2026-12-15T17:10:00+08:00
+DC-01B-02,Anthropic,Provider compatibility and dependency alignment,PENDING,"3 failures in targeted suite",2026-12-15T17:10:00+08:00
+DC-01B-03,Windows CRLF,Workflow newline contract,PENDING,"1 failure in workflow suite",2026-12-15T17:10:00+08:00
+DC-01B-04,WebSocket PID,Actual execution owner assertion,PENDING,"3 failures in crash tests",2026-12-15T17:10:00+08:00
+DC-01B-05,Windows Sandbox,Goal checks and symlink capability boundary,PENDING,"4 failures; WinError 2/1314",2026-12-15T17:10:00+08:00
+DC-01B-06,Regression,Full pytest + desktop build archive,PENDING,"Not started",2026-12-15T17:10:00+08:00
