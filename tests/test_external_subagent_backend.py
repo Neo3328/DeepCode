@@ -62,6 +62,17 @@ def _fake_cli(tmp_path: Path, filename: str, body: str) -> str:
 
 
 def _point_backend_at(monkeypatch: pytest.MonkeyPatch, executable: str) -> None:
+    if sys.platform == "win32":
+        # CreateProcess does not interpret shebangs. Keep real subprocess
+        # pipes, cancellation and timeout handling in these tests.
+        from core.harness.agents import external_backend
+
+        start = external_backend.start_process_group
+
+        async def start_script(script, *args, **kwargs):
+            return await start(sys.executable, script, *args, **kwargs)
+
+        monkeypatch.setattr(external_backend, "start_process_group", start_script)
     monkeypatch.setattr(
         "core.harness.agents.external_backend.resolve_executable",
         lambda cli: executable,

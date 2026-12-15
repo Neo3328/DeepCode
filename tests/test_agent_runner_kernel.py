@@ -218,7 +218,7 @@ def test_environment_context_is_resolved_and_xml_safe(tmp_path: Path) -> None:
 
     assert context.cwd == str(workspace.resolve())
     assert (
-        f"<cwd>{workspace.resolve().as_posix().replace('&', '&amp;')}</cwd>" in rendered
+        f"<cwd>{str(workspace.resolve()).replace('&', '&amp;')}</cwd>" in rendered
     )
     assert "<shell>" in rendered
     assert "<current_date>" in rendered

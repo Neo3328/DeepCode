@@ -8,6 +8,7 @@ from dataclasses import replace
 import os
 from pathlib import Path
 import threading
+import time
 
 from aiohttp.test_utils import TestClient, TestServer
 
@@ -16,6 +17,23 @@ from app_server.service import ControlServer
 from app_server.service_state import ServiceRecord
 from core.application.application import DeepCodeApplication
 from core.events import AgentMessage, Event, TaskComplete, TurnStarted
+
+
+def wait_for_pipe(reader, timeout: float) -> None:
+    """Wait for data without consuming it; Winsock select rejects pipe handles."""
+    if os.name == "nt":
+        import _winapi
+        import msvcrt
+
+        handle = msvcrt.get_osfhandle(reader.fileno())
+        deadline = time.monotonic() + timeout
+        while not _winapi.PeekNamedPipe(handle, 0)[0]:
+            assert time.monotonic() < deadline, "timed out waiting for App Server output"
+            time.sleep(0.005)
+    else:
+        import select
+
+        assert select.select([reader], [], [], timeout)[0], "App Server output timeout"
 
 
 @asynccontextmanager

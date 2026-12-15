@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import stat
 from pathlib import Path
 
@@ -56,7 +57,16 @@ def test_connection_write_separates_and_never_projects_secret(
         == "openrouter"
     )
     assert credentials.get("router-personal") == secret
-    assert stat.S_IMODE(credentials.path.stat().st_mode) == 0o600
+    if os.name == "nt":
+        from tests.test_private_storage_windows import (
+            _assert_current_user_has_full_control,
+            _assert_no_dangerous_aces,
+        )
+
+        _assert_current_user_has_full_control(credentials.path)
+        _assert_no_dangerous_aces(credentials.path)
+    else:
+        assert stat.S_IMODE(credentials.path.stat().st_mode) == 0o600
     assert secret not in repr(result)
     connection = next(
         item for item in result["connections"] if item["id"] == "router-personal"

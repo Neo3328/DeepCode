@@ -47,7 +47,7 @@ def test_discovers_root_level_unittest_without_pytest_project_markers(
 
     assert [command.id for command in commands] == ["unittest"]
     assert commands[0].argv == (
-        "python3",
+        "python" if os.name == "nt" else "python3",
         "-m",
         "unittest",
         "discover",
@@ -72,7 +72,7 @@ def test_verification_reports_pass_and_keeps_output_bounded(
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     if os.name == "nt":
-        launcher = bin_dir / "python3.cmd"
+        launcher = bin_dir / "python.cmd"
         launcher.write_text(f'@echo off\r\n"{sys.executable}" %*\r\n', encoding="utf-8")
     else:
         launcher = bin_dir / "python3"

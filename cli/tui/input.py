@@ -174,7 +174,7 @@ class TuiCompleter(Completer):
                 continue
             if stem and not entry.name.startswith(stem):
                 continue
-            rel = entry.relative_to(workspace)
+            rel = entry.relative_to(workspace).as_posix()
             suffix = "/" if entry.is_dir() else ""
             yield Completion(f"{rel}{suffix}", start_position=-len(fragment))
             count += 1
@@ -313,10 +313,22 @@ class InputReader:
                 # rich color output printed mid-turn rendered as literal
                 # "?[36m" garbage on screen.
                 with patch_stdout(raw=True):
-                    return await self._prompt_session.prompt_async(
-                        self._prompt_provider or theme.prompt_fragments(),
-                        **({"default": draft} if draft else {}),
-                    )
+                    while True:
+                        try:
+                            return await self._prompt_session.prompt_async(
+                                self._prompt_provider or theme.prompt_fragments(),
+                                **({"default": draft} if draft else {}),
+                            )
+                        except KeyboardInterrupt as exc:
+                            # PromptSession binds c-c before caller bindings, so
+                            # its raw interrupt reaches us before our clear-draft
+                            # binding can run. Treat a non-empty buffer as the
+                            # documented first Ctrl-C: discard the draft and
+                            # keep reading; an empty prompt still interrupts.
+                            if not self._prompt_session.default_buffer.text:
+                                raise InputInterrupted() from exc
+                            self._prompt_session.default_buffer.reset()
+                            draft = ""
             except KeyboardInterrupt as exc:
                 raise InputInterrupted() from exc
             except EOFError:

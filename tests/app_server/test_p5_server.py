@@ -2,12 +2,12 @@ from __future__ import annotations
 
 import json
 import os
-import select
 import threading
 import time
 from pathlib import Path
 from typing import Any
 
+from tests.app_server.support import wait_for_pipe
 from app_server.server import AppServer
 from core.application import DeepCodeApplication
 from core.application.workflow_adapter import ArtifactSpec, WorkflowOutcome
@@ -43,8 +43,7 @@ def _request(request_id: int, method: str, params: dict[str, Any]) -> bytes:
 
 
 def _read(reader) -> dict[str, Any]:
-    ready, _, _ = select.select([reader], [], [], 5.0)
-    assert ready, "timed out waiting for App Server output"
+    wait_for_pipe(reader, 5.0)
     line = reader.readline()
     assert line
     return json.loads(line)

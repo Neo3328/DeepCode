@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import signal
+import shutil
 import subprocess
 import threading
 import time
@@ -44,10 +45,13 @@ class VerificationResult:
 def discover_verification_commands(root: Path) -> tuple[VerificationCommand, ...]:
     commands: list[VerificationCommand] = []
     python_tests = _discover_python_tests(root)
+    # Use the project PATH, not the host interpreter. Windows venv scripts
+    # provide python.exe but not python3.exe (often a Store alias).
+    python = "python" if os.name == "nt" else "python3"
     if python_tests == "pytest":
         commands.append(
             VerificationCommand(
-                "pytest", "Python tests", ("python3", "-m", "pytest", "-q")
+                "pytest", "Python tests", (python, "-m", "pytest", "-q")
             )
         )
     elif python_tests == "unittest":
@@ -55,7 +59,7 @@ def discover_verification_commands(root: Path) -> tuple[VerificationCommand, ...
             VerificationCommand(
                 "unittest",
                 "Python unittest",
-                ("python3", "-m", "unittest", "discover", "-v"),
+                (python, "-m", "unittest", "discover", "-v"),
             )
         )
     if _has_npm_test_script(root / "package.json"):
@@ -107,8 +111,16 @@ def run_verification(
     timeout_seconds: int = 300,
 ) -> VerificationResult:
     started = time.monotonic()
+    executable_name = command.argv[0]
+    if os.name == "nt":
+        # CreateProcess resolves a bare executable name separately from the
+        # supplied PATH on Windows. Pin an .exe from the project PATH so a
+        # virtualenv's python.exe keeps its own interpreter and packages.
+        located = shutil.which(executable_name, path=os.environ.get("PATH"))
+        if located and located.lower().endswith((".exe", ".com")):
+            executable_name = located
     executable, arguments, environment = normalize_stdio_command(
-        command.argv[0],
+        executable_name,
         list(command.argv[1:]),
         {"CI": "1", "PYTHONUNBUFFERED": "1"},
         map_python_to_current_interpreter=False,

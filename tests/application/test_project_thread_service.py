@@ -45,13 +45,13 @@ def test_adding_same_canonical_project_is_idempotent(tmp_path: Path) -> None:
     assert len(application.projects.list()) == 1
 
 
-def test_workspace_cannot_escape_project_through_symlink(tmp_path: Path) -> None:
+def test_workspace_cannot_escape_project_through_symlink(make_symlink, tmp_path: Path) -> None:
     workspace = tmp_path / "workspace"
     outside = tmp_path / "outside"
     workspace.mkdir()
     outside.mkdir()
     escape = workspace / "escape"
-    escape.symlink_to(outside, target_is_directory=True)
+    make_symlink(escape, outside, directory=True)
     application = DeepCodeApplication.open(tmp_path / "state.sqlite3")
     project = application.projects.add(str(workspace))
 

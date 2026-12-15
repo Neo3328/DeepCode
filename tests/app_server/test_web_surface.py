@@ -51,10 +51,6 @@ def test_static_assets_missing_build_and_path_boundaries(tmp_path):
             )
             assert response.headers["Cache-Control"] == "no-store"
             assert (await client.get("/assets/app.js")).status == 200
-            outside = tmp_path / "secret.txt"
-            outside.write_text("private")
-            (assets / "assets" / "escape.js").symlink_to(outside)
-            assert (await client.get("/assets/escape.js")).status == 404
             assert (await client.get("/api/session")).status == 401
             headers = await browser_headers(control, client)
             assert (await client.get("/api/session", headers=headers)).status == 200
@@ -64,6 +60,24 @@ def test_static_assets_missing_build_and_path_boundaries(tmp_path):
                     headers={**headers, "Origin": "https://evil.invalid"},
                 )
             ).status == 403
+
+    asyncio.run(scenario())
+
+
+def test_static_asset_symlink_cannot_leave_root(tmp_path, make_symlink):
+    async def scenario():
+        async with control_server(tmp_path) as (control, client):
+            assets = tmp_path / "assets-root"
+            control.web_surface.assets = assets
+            (assets / "assets").mkdir(parents=True)
+            (assets / "index.html").write_text("app")
+            (assets / "web-build.json").write_text(
+                json.dumps({"version": __version__, "buildId": "test-build"})
+            )
+            outside = tmp_path / "secret.txt"
+            outside.write_text("private")
+            make_symlink(assets / "assets" / "escape.js", outside)
+            assert (await client.get("/assets/escape.js")).status == 404
 
     asyncio.run(scenario())
 

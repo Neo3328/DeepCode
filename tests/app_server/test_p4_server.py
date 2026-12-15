@@ -3,7 +3,6 @@ from __future__ import annotations
 import io
 import json
 import os
-import select
 import subprocess
 import threading
 import time
@@ -12,6 +11,7 @@ from typing import Any
 
 import pytest
 
+from tests.app_server.support import wait_for_pipe
 from app_server.server import AppServer
 from app_server.protocol.codec import encode_message
 from core.application import DeepCodeApplication
@@ -29,8 +29,7 @@ def _request(request_id: int, method: str, params: dict[str, Any]) -> bytes:
 
 
 def _read(reader) -> dict[str, Any]:
-    ready, _, _ = select.select([reader], [], [], 5.0)
-    assert ready, "timed out waiting for App Server output"
+    wait_for_pipe(reader, 5.0)
     line = reader.readline()
     assert line
     return json.loads(line)
@@ -58,7 +57,7 @@ def test_p4_file_git_and_terminal_protocol_round_trip(tmp_path: Path) -> None:
         cwd=workspace,
         check=True,
     )
-    (workspace / "readme.txt").write_text("base\n", encoding="utf-8")
+    (workspace / "readme.txt").write_bytes(b"base\n")
     subprocess.run(["git", "add", "readme.txt"], cwd=workspace, check=True)
     subprocess.run(["git", "commit", "-q", "-m", "base"], cwd=workspace, check=True)
 
@@ -131,32 +130,35 @@ def test_p4_file_git_and_terminal_protocol_round_trip(tmp_path: Path) -> None:
                 {"threadId": thread.id, "columns": 80, "rows": 24},
             )
         )
-        terminal = _until(reader, lambda message: message.get("id") == 5)["result"][
-            "terminal"
-        ]
-        writer.write(
-            _request(
-                6,
-                "terminal/write",
-                {
-                    "threadId": thread.id,
-                    "terminalId": terminal["terminalId"],
-                    "data": "printf 'RPC_TERMINAL_OK\\n'; exit\n",
-                },
+        created = _until(reader, lambda message: message.get("id") == 5)
+        if os.name == "nt":
+            assert created["error"]["data"]["code"] == "NOT_SUPPORTED"
+            assert "ConPTY" in created["error"]["message"]
+        else:
+            terminal = created["result"]["terminal"]
+            writer.write(
+                _request(
+                    6,
+                    "terminal/write",
+                    {
+                        "threadId": thread.id,
+                        "terminalId": terminal["terminalId"],
+                        "data": "printf 'RPC_TERMINAL_OK\\n'; exit\n",
+                    },
+                )
             )
-        )
-        saw_response = saw_output = saw_exit = False
-        deadline = time.monotonic() + 5
-        while time.monotonic() < deadline and not (
-            saw_response and saw_output and saw_exit
-        ):
-            message = _read(reader)
-            saw_response |= message.get("id") == 6
-            if message.get("method") == "terminal.output":
-                assert message["params"]["threadId"] == thread.id
-                saw_output |= "RPC_TERMINAL_OK" in message["params"]["data"]
-            saw_exit |= message.get("method") == "terminal.exit"
-        assert saw_response and saw_output and saw_exit
+            saw_response = saw_output = saw_exit = False
+            deadline = time.monotonic() + 5
+            while time.monotonic() < deadline and not (
+                saw_response and saw_output and saw_exit
+            ):
+                message = _read(reader)
+                saw_response |= message.get("id") == 6
+                if message.get("method") == "terminal.output":
+                    assert message["params"]["threadId"] == thread.id
+                    saw_output |= "RPC_TERMINAL_OK" in message["params"]["data"]
+                saw_exit |= message.get("method") == "terminal.exit"
+            assert saw_response and saw_output and saw_exit
 
         writer.write(_request(7, "shutdown", {}))
         assert _until(reader, lambda message: message.get("id") == 7)["result"][

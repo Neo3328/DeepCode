@@ -536,8 +536,6 @@ def test_catalog_retains_duplicate_and_invalid_entries(tmp_path: Path) -> None:
     home.mkdir()
     _write_skill(workspace / ".deepcode" / "skills", "duplicate")
     _write_skill(home / ".deepcode" / "skills", "duplicate")
-    alias = workspace / ".deepcode" / "skills" / "alias"
-    alias.symlink_to(workspace / ".deepcode" / "skills" / "duplicate")
     invalid = workspace / ".claude" / "skills" / "broken"
     invalid.mkdir(parents=True)
     (invalid / "SKILL.md").write_text("not frontmatter", encoding="utf-8")
@@ -546,6 +544,16 @@ def test_catalog_retains_duplicate_and_invalid_entries(tmp_path: Path) -> None:
 
     statuses = {record.status for record in catalog.records}
     assert {SkillStatus.ACTIVE, SkillStatus.SHADOWED, SkillStatus.INVALID} <= statuses
+    assert catalog.select_name("duplicate") == catalog.get_active("duplicate")
+
+
+def test_skill_alias_has_separate_identity(tmp_path: Path, make_symlink) -> None:
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    _write_skill(workspace / ".deepcode" / "skills", "duplicate")
+    alias = workspace / ".deepcode" / "skills" / "alias"
+    make_symlink(alias, workspace / ".deepcode" / "skills" / "duplicate", directory=True)
+    catalog = discover_skill_catalog(workspace, include_user=False)
     alias_record = next(
         record for record in catalog.records if record.key.relative_path == "alias"
     )
@@ -881,6 +889,7 @@ def test_bundled_core_skills_load_with_resources_and_fixed_provenance(
 
 
 def test_user_aliases_support_plugin_locations_without_weakening_project_boundary(
+    make_symlink,
     tmp_path: Path,
 ) -> None:
     workspace = tmp_path / "workspace"
@@ -891,10 +900,10 @@ def test_user_aliases_support_plugin_locations_without_weakening_project_boundar
     user_target = _write_skill(external, "user-plugin")
     user_alias = home / ".claude" / "skills" / "plugin-alias"
     user_alias.parent.mkdir(parents=True)
-    user_alias.symlink_to(user_target)
+    make_symlink(user_alias, user_target, directory=True)
     project_alias = workspace / ".claude" / "skills" / "outside-alias"
     project_alias.parent.mkdir(parents=True)
-    project_alias.symlink_to(user_target)
+    make_symlink(project_alias, user_target, directory=True)
 
     catalog = discover_skill_catalog(workspace, home=home)
 
@@ -915,6 +924,7 @@ def test_user_aliases_support_plugin_locations_without_weakening_project_boundar
 
 
 def test_project_skill_root_cannot_move_the_workspace_trust_boundary(
+    make_symlink,
     tmp_path: Path,
 ) -> None:
     workspace = tmp_path / "workspace"
@@ -923,7 +933,7 @@ def test_project_skill_root_cannot_move_the_workspace_trust_boundary(
     _write_skill(external, "escaped")
     project_root = workspace / ".claude" / "skills"
     project_root.parent.mkdir(parents=True)
-    project_root.symlink_to(external)
+    make_symlink(project_root, external, directory=True)
 
     catalog = discover_skill_catalog(workspace, include_user=False)
 
@@ -932,7 +942,7 @@ def test_project_skill_root_cannot_move_the_workspace_trust_boundary(
     assert "not in the subpath" in (escaped.error or "")
 
 
-def test_skills_reached_through_symlinks_load_as_listed(tmp_path: Path) -> None:
+def test_skills_reached_through_symlinks_load_as_listed(make_symlink, tmp_path: Path) -> None:
     workspace = tmp_path / "workspace"
     home = tmp_path / "home"
     workspace.mkdir()
@@ -940,15 +950,15 @@ def test_skills_reached_through_symlinks_load_as_listed(tmp_path: Path) -> None:
     # linked to a folder inside the workspace.
     _write_skill(tmp_path / "dotfiles" / "skills", "linked-root")
     (home / ".claude").mkdir(parents=True)
-    (home / ".claude" / "skills").symlink_to(tmp_path / "dotfiles" / "skills")
+    make_symlink(home / ".claude" / "skills", tmp_path / "dotfiles" / "skills", directory=True)
     linked_dir = _write_skill(tmp_path / "elsewhere", "linked-dir")
     (home / ".agents" / "skills").mkdir(parents=True)
-    (home / ".agents" / "skills" / "linked-dir").symlink_to(linked_dir)
+    make_symlink(home / ".agents" / "skills" / "linked-dir", linked_dir, directory=True)
     _write_skill(workspace / "shared-skills", "linked-project")
     (workspace / ".agents").mkdir()
-    (workspace / ".agents" / "skills").symlink_to(workspace / "shared-skills")
+    make_symlink(workspace / ".agents" / "skills", workspace / "shared-skills", directory=True)
     (tmp_path / "outside.md").write_text("not part of the Skill", encoding="utf-8")
-    (linked_dir / "escape.md").symlink_to(tmp_path / "outside.md")
+    make_symlink(linked_dir / "escape.md", tmp_path / "outside.md")
     runtime = SkillRuntime(workspace, home=home, include_system=False)
 
     context, token = runtime.begin_turn("$linked-root $linked-dir $linked-project")
@@ -1053,18 +1063,26 @@ def test_local_manager_import_policy_delete_and_symlink_rejection(
     manager.delete(imported.id)
     assert manager.catalog(force=True).get(imported.id) is None
 
+
+def test_local_manager_rejects_symlinked_imports(tmp_path: Path, make_symlink) -> None:
+    workspace = tmp_path / "workspace"
+    source = tmp_path / "source"
+    workspace.mkdir()
+    _write_skill(source, "managed")
+    manager = LocalSkillManager(workspace)
     unsafe = _write_skill(source, "unsafe")
-    (unsafe / "secret-link").symlink_to(tmp_path / "outside")
+    make_symlink(unsafe / "secret-link", tmp_path / "outside")
     with pytest.raises(SkillValidationError, match="symlinks"):
         manager.import_directory(unsafe, target_scope=SkillScope.PROJECT)
 
     source_alias = tmp_path / "source-alias"
-    source_alias.symlink_to(source / "managed")
+    make_symlink(source_alias, source / "managed", directory=True)
     with pytest.raises(SkillValidationError, match="must not be a symlink"):
         manager.import_directory(source_alias, target_scope=SkillScope.USER)
 
 
 def test_import_does_not_replace_a_dangling_destination_alias(
+    make_symlink,
     tmp_path: Path,
 ) -> None:
     workspace = tmp_path / "workspace"
@@ -1073,7 +1091,7 @@ def test_import_does_not_replace_a_dangling_destination_alias(
     _write_skill(source, "managed")
     destination = workspace / ".agents" / "skills" / "managed"
     destination.parent.mkdir(parents=True)
-    destination.symlink_to(tmp_path / "missing-target")
+    make_symlink(destination, tmp_path / "missing-target", directory=True)
 
     manager = LocalSkillManager(workspace)
 

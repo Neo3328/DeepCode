@@ -74,7 +74,10 @@ def _read_window(
                 continue
             if len(out) >= limit:
                 return out, lineno, True, False
-            line = chunk.decode("utf-8", errors="replace").removesuffix("\n")
+            # Only remove a CR that belongs to the CRLF line separator.
+            line = chunk.removesuffix(b"\r\n").removesuffix(b"\n").decode(
+                "utf-8", errors="replace"
+            )
             if len(line) > _MAX_LINE_CHARS:
                 line = line[:_MAX_LINE_CHARS] + "… [truncated]"
             entry = f"{lineno}: {line}"

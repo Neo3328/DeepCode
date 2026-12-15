@@ -206,12 +206,12 @@ def test_an_edit_outside_the_workspace_is_keyed_by_its_path(tmp_path) -> None:
     assert is_covered(escaping, [("write", escaping.keys)])
 
 
-def test_a_symlink_out_of_the_workspace_is_outside(tmp_path) -> None:
+def test_a_symlink_out_of_the_workspace_is_outside(make_symlink, tmp_path) -> None:
     workspace = tmp_path / "ws"
     workspace.mkdir()
     outside = tmp_path / "outside"
     outside.mkdir()
-    os.symlink(outside, workspace / "link")
+    make_symlink(workspace / "link", outside, directory=True)
     inside = session_scope("write", {"file_path": "a.txt"}, str(workspace))
     through_link = session_scope("write", {"file_path": "link/x.txt"}, str(workspace))
     assert not is_covered(through_link, [("write", inside.keys)])

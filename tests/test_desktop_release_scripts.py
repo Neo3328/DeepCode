@@ -188,6 +188,7 @@ def test_sidecar_bundles_every_file_backed_runtime_resource():
 
 
 def test_python_audit_preserves_virtualenv_executable_symlink(
+    make_symlink,
     monkeypatch,
     tmp_path,
 ):
@@ -196,7 +197,7 @@ def test_python_audit_preserves_virtualenv_executable_symlink(
     base_python.touch()
     venv_python = tmp_path / "venv" / "bin" / "python"
     venv_python.parent.mkdir(parents=True)
-    venv_python.symlink_to(base_python)
+    make_symlink(venv_python, base_python)
     site_packages = tmp_path / "venv" / "lib" / "site-packages"
     site_packages.mkdir(parents=True)
     output = tmp_path / "audit.json"

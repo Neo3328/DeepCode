@@ -1506,6 +1506,10 @@ def test_goal_edit_and_steer_remain_available_while_work_runs_in_background(
     tmp_path,
     capsys,
 ):
+    from prompt_toolkit.application import create_app_session
+    from prompt_toolkit.input import DummyInput
+    from prompt_toolkit.output import DummyOutput
+
     from core.domain import ThreadGoalStatus
     from core.sessions import SessionStore, ThreadGoalStore
 
@@ -1551,13 +1555,17 @@ def test_goal_edit_and_steer_remain_available_while_work_runs_in_background(
     )
     _configure_fake_goal_provider(monkeypatch, tmp_path)
     try:
-        rc, _provider = _run_tui(
-            monkeypatch,
-            tmp_path,
-            _Terminal(),
-            ["work remains"],
-            before_first_reply=hold_first_reply,
-        )
+        # Interactive input normally has a console. Under pytest on Windows
+        # stdout is captured, so provide prompt_toolkit's headless session while
+        # still exercising the real REPL and its background message pump.
+        with create_app_session(input=DummyInput(), output=DummyOutput()):
+            rc, _provider = _run_tui(
+                monkeypatch,
+                tmp_path,
+                _Terminal(),
+                ["work remains"],
+                before_first_reply=hold_first_reply,
+            )
     finally:
         allow_reply.set()
 

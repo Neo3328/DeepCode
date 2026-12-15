@@ -207,7 +207,10 @@ def serve_relay(files: ServiceFiles, source: BinaryIO, sink: BinaryIO) -> int:
         except queue.Full:
             pass
         writer.join(timeout=1)
-        reader.join(timeout=1)
+        # A Windows raw pipe read cannot be woken by stopped. The reader is
+        # a daemon; do not spend the host's shutdown budget waiting for EOF.
+        if os.name != "nt":
+            reader.join(timeout=1)
 
 
 def _input_frames(source: BinaryIO, stopped: threading.Event):

@@ -137,23 +137,13 @@ def test_file_tree_read_and_optimistic_edit_stay_inside_workspace(
     tmp_path: Path,
 ) -> None:
     workspace = tmp_path / "workspace"
-    outside = tmp_path / "outside"
-    workspace.mkdir()
-    outside.mkdir()
-    (workspace / "src").mkdir()
-    source = workspace / "src" / "main.py"
-    source.write_text("answer = 41\n", encoding="utf-8")
-    (outside / "secret.txt").write_text("secret", encoding="utf-8")
-    (workspace / "escape").symlink_to(outside, target_is_directory=True)
+    (workspace / "src").mkdir(parents=True)
+    (workspace / "src" / "main.py").write_bytes(b"answer = 41\n")
     application, thread_id = _application(tmp_path, workspace)
     try:
         entries, truncated = application.files.list(thread_id, depth=3)
-        assert truncated is False
-        assert {entry.path for entry in entries} >= {"src", "src/main.py", "escape"}
-        assert (
-            next(entry for entry in entries if entry.path == "escape").kind == "symlink"
-        )
-
+        assert not truncated
+        assert {entry.path for entry in entries} >= {"src", "src/main.py"}
         content = application.files.read(thread_id, "src/main.py")
         assert content.content == "answer = 41\n"
         updated = application.files.write(
@@ -170,6 +160,22 @@ def test_file_tree_read_and_optimistic_edit_stay_inside_workspace(
                 "answer = 43\n",
                 expected_sha256=content.sha256,
             )
+    finally:
+        application.close()
+
+
+def test_file_tree_rejects_link_outside_workspace(tmp_path: Path, make_symlink) -> None:
+    workspace = tmp_path / "workspace"
+    outside = tmp_path / "outside"
+    workspace.mkdir()
+    outside.mkdir()
+    (outside / "secret.txt").write_text("secret", encoding="utf-8")
+    make_symlink(workspace / "escape", outside, directory=True)
+    application, thread_id = _application(tmp_path, workspace)
+    try:
+        entries, truncated = application.files.list(thread_id, depth=3)
+        assert not truncated
+        assert next(e for e in entries if e.path == "escape").kind == "symlink"
         with pytest.raises(WorkspaceOutOfScopeError):
             application.files.read(thread_id, "escape/secret.txt")
     finally:

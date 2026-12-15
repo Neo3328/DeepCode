@@ -193,7 +193,7 @@ def workspace_path(path: str, workspace: str | None) -> str:
         return path
     if path.startswith("./") and len(path) > 2:
         return path[2:]
-    if not path.startswith(("/", "~")):
+    if not path.startswith(("/", "~")) and not Path(path).is_absolute():
         return path
     candidate = os.path.expanduser(path)
     if workspace:

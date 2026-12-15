@@ -2,7 +2,6 @@ import asyncio
 import io
 import json
 import os
-import select
 import subprocess
 import sys
 import threading
@@ -13,6 +12,7 @@ from typing import Any
 
 import pytest
 
+from tests.app_server.support import wait_for_pipe
 from app_server.connection import ConnectionState
 from app_server.dispatcher import Dispatcher, Params
 from app_server.server import AppServer
@@ -1862,8 +1862,7 @@ def _stderr(process: subprocess.Popen[str]) -> str:
 
 
 def _read_pipe(reader) -> dict[str, Any]:
-    ready, _, _ = select.select([reader], [], [], 2.0)
-    assert ready, "timed out waiting for an App Server protocol message"
+    wait_for_pipe(reader, 2.0)
     line = reader.readline()
     assert line
     return json.loads(line)

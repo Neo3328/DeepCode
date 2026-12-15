@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
 
 import pytest
@@ -171,6 +170,7 @@ def test_unknown_fields_and_extension_payloads_are_opaque_warnings(
 
 
 def test_fixed_components_are_discovered_and_fail_independently(
+    make_symlink,
     tmp_path: Path,
 ) -> None:
     root = _write_plugin(tmp_path / "plugin")
@@ -187,7 +187,7 @@ def test_fixed_components_are_discovered_and_fail_independently(
             file.unlink()
         child.rmdir()
     (root / "skills").rmdir()
-    os.symlink(outside, root / "skills", target_is_directory=True)
+    make_symlink(root / "skills", outside, directory=True)
 
     plugin = resolve_plugin(root)
     skills = plugin.package.component(PluginComponentKind.SKILLS)
@@ -445,6 +445,7 @@ async def test_plugin_mcp_runs_through_generic_runtime_with_private_data(
 
 
 def test_manifest_rejects_unknown_schema_duplicate_keys_and_symlink_manifest(
+    make_symlink,
     tmp_path: Path,
 ) -> None:
     root = _write_plugin(tmp_path / "plugin")
@@ -461,7 +462,7 @@ def test_manifest_rejects_unknown_schema_duplicate_keys_and_symlink_manifest(
         encoding="utf-8",
     )
     (root / "plugin.json").unlink()
-    os.symlink(outside, root / "plugin.json")
+    make_symlink(root / "plugin.json", outside)
     with pytest.raises(PluginValidationError, match="outside"):
         resolve_plugin(root)
 

@@ -37,6 +37,10 @@ def _try_native_execute(command: str, cwd: Path) -> Optional[Tuple[int, str, str
     ``(returncode, stdout, stderr)`` when the command is handled, otherwise
     ``None`` so the caller can fall back to running through the system shell.
     """
+    # POSIX shlex strips Windows path separators before the scope check.
+    # Never perform an in-process write on that ambiguous spelling.
+    if IS_WINDOWS and "\\" in command:
+        return None
     try:
         tokens = shlex.split(command, posix=True)
     except ValueError:

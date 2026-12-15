@@ -137,12 +137,13 @@ def test_files_appearing_breaking_or_moving_change_the_digest(
 
 
 def test_digest_does_not_depend_on_the_path_the_workspace_is_opened_by(
+    make_symlink,
     tmp_path: Path,
 ) -> None:
     real = tmp_path / "real"
     _write(_project_hooks(real), _DECLARATION_V1)
     link = tmp_path / "link"
-    link.symlink_to(real, target_is_directory=True)
+    make_symlink(link, real, directory=True)
     copy = tmp_path / "another-checkout"
     _write(_project_hooks(copy), _DECLARATION_V1)
 

@@ -397,15 +397,17 @@ def test_loop_resume_active_running_goal_attaches_without_duplicate_turn(
             loop_cli.main,
             ["finish once", "-w", str(workspace), "--trust"],
         )
-        assert provider.entered.wait(timeout=5)
-        sessions = SessionStore(tmp_path / "sessions")
-        summaries = sessions.list_sessions()
-        assert len(summaries) == 1
-        session_id = summaries[0].session_id
+        try:
+            assert provider.entered.wait(timeout=5)
+            sessions = SessionStore(tmp_path / "sessions")
+            summaries = sessions.list_sessions()
+            assert len(summaries) == 1
+            session_id = summaries[0].session_id
 
-        resumed = executor.submit(loop_cli.main, ["--resume", session_id])
-        assert attached.wait(timeout=5)
-        provider.release.set()
+            resumed = executor.submit(loop_cli.main, ["--resume", session_id])
+            assert attached.wait(timeout=5)
+        finally:
+            provider.release.set()
 
         assert initial.result(timeout=10) == 0
         assert resumed.result(timeout=10) == 0
@@ -425,9 +427,11 @@ def test_loop_waits_for_the_deciding_turn_to_finish(monkeypatch, tmp_path):
             loop_cli.main,
             ["finish cleanly", "-w", str(workspace), "--trust"],
         )
-        assert provider.final_started.wait(timeout=5)
-        assert not running.done()
-        provider.release_final.set()
+        try:
+            assert provider.final_started.wait(timeout=5)
+            assert not running.done()
+        finally:
+            provider.release_final.set()
         assert running.result(timeout=10) == 0
 
     assert provider.calls == 2

@@ -118,7 +118,9 @@ def test_esc_from_an_empty_prompt_interrupts(monkeypatch, tmp_path) -> None:
 
 def test_ctrl_c_clears_a_draft_before_it_interrupts(monkeypatch, tmp_path) -> None:
     line = asyncio.run(
-        _prompt(monkeypatch, tmp_path, ["half typed", "\x03", "fresh", "\r"])
+        # Deliver the draft and Ctrl-C together so the assertion cannot race
+        # prompt_toolkit's key processor on a slow runner.
+        _prompt(monkeypatch, tmp_path, ["half typed\x03", "fresh", "\r"])
     )
     assert line == "fresh"
 
