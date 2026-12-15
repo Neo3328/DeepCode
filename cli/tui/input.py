@@ -325,9 +325,12 @@ class InputReader:
                             # binding can run. Treat a non-empty buffer as the
                             # documented first Ctrl-C: discard the draft and
                             # keep reading; an empty prompt still interrupts.
-                            if not self._prompt_session.default_buffer.text:
+                            buffer = getattr(
+                                self._prompt_session, "default_buffer", None
+                            )
+                            if buffer is None or not buffer.text:
                                 raise InputInterrupted() from exc
-                            self._prompt_session.default_buffer.reset()
+                            buffer.reset()
                             draft = ""
             except KeyboardInterrupt as exc:
                 raise InputInterrupted() from exc

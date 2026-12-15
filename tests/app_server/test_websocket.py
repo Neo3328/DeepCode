@@ -607,7 +607,10 @@ def test_process_crash_interrupts_running_work_without_repeating_it(
         )
         process.start()
         try:
-            async with asyncio.timeout(15):
+            # Windows spawn imports the real interpreter so the recorded PID
+            # belongs to the service worker. That startup can be slower than
+            # the in-process fake workers used by the other WebSocket tests.
+            async with asyncio.timeout(30):
                 while True:
                     try:
                         await asyncio.to_thread(
@@ -746,7 +749,7 @@ def test_process_crash_interrupts_running_work_without_repeating_it(
                     stop_service, files, timeout=2, cancel_running=True
                 )
 
-    asyncio.run(asyncio.wait_for(scenario(), timeout=35))
+    asyncio.run(asyncio.wait_for(scenario(), timeout=60))
 
 
 @pytest.mark.parametrize("method", ["turn/start", "turn/enqueue"])
