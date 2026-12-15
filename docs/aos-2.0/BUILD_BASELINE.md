@@ -1,14 +1,15 @@
 # 构建与测试基线
 
-> 审计任务：`DC-01` · 日期：2026-12-15 · 宿主：Windows（PowerShell 7），时区 Asia/Shanghai。
+> 审计任务：`DC-01` / `DC-01B` · 日期：2026-12-15 · 宿主：Windows（PowerShell 7），时区 Asia/Shanghai。
+> 当前结论绑定代码验证提交 `ebd5003a91996cf2a75814597c23806df0e88543`；原始 DC-01 失败记录保留为历史对照，不覆盖最终复验结果。
 > 所有复现命令按总控 Prompt 3.2 以 **Bash** 语法书写；Windows 本机实测时，`C:\Windows\System32\bash.exe` 无可用 WSL 发行版，`D:\Git\bin\bash.exe`（Git Bash / MINGW64）可用且返回 `bash-ok`。
 
 ## 1. 工作区与隔离原则
 
-- 源码快照：`C:\Users\33286\WorkBuddy\2026-12-14-16-51-24\DeepCode-main`（无 `.git`，Python 版本 `2.4.0`）。
-- 为不污染源码快照的依赖状态，Node 依赖安装、sidecar 构建与 Tauri 打包在隔离副本 `D:\UserData\Temp\deepcode-dc01-desktop-copy` 完成；Python 测试使用临时 venv（`...\dc01-venv`、`...\deepcode-aos-audit-venv-20261215`）。
-- 源码目录内本轮只新增/修改 `docs/aos-2.0/` 文档与任务卡；测试产生 `__pycache__`、`.pytest_cache`。
-- **未触碰**：`D:\DeepCode` 安装版、账号、支付订单、公网隧道、用户数据。
+- 源码工作区：`C:\Users\33286\WorkBuddy\2026-12-14-16-51-24\DeepCode-main`；原始快照由 `e79c8de` / tag `dc01-baseline-2.4.0` 固化，Python 版本 `2.4.0`。DC-01B 修改提交为 `afd3f8d`、`f747bfe`、`ebd5003`。
+- 为不修改正式目录，Node 依赖安装、sidecar 构建与 Tauri 打包在隔离副本 `D:\UserData\Temp\dc01b-build` 完成；最终 Python 测试使用 `...\dc01b-venv`，原始 DC-01 使用 `dc01-venv` 与 `deepcode-aos-audit-venv-20261215`。
+- 最终代码验证前后工作树 clean；随后只更新 `docs/aos-2.0/` 验收记录。`D:\DeepCode` 安装目录未被写入。
+- **未写入**：`D:\DeepCode` 安装目录、账号、支付订单与用户数据；公网隧道仅执行健康/协议读取探针，并观察安装版重启后的自动恢复，未修改隧道配置。
 
 ## 2. 工具链实测版本
 
@@ -34,9 +35,22 @@
 | Tauri | `desktop/src-tauri/Cargo.toml`、`Cargo.lock`、`tauri.conf.json` | `cd desktop && npm run tauri:build -- --bundles nsis` |
 | CI 依据 | `.github/workflows/python-ci.yml`、`desktop-ci.yml`、`release-desktop.yml` | 见对应 workflow |
 
-注意：根 `requirements.txt` 对 Anthropic SDK 仅有下限 `anthropic>=0.40.0`；sidecar lock 固定 `anthropic==0.116.0`（lock 共 206 行）。这直接导致下文 Python 测试的环境性红灯，详见 `TECHNICAL_DEBT.md` TD-06。
+注意：根 `requirements.txt` 对 Anthropic SDK 仅有下限 `anthropic>=0.40.0`；sidecar lock 固定 `anthropic==0.116.0`。DC-01B 已让 Provider 同时兼容 `0.116.0` 与 `2.21.0`（两组各 53 passed），不再依赖单一 SDK 构造参数；根依赖未额外上锁，仍按兼容区间验证。
 
 ## 4. Python 测试实测
+
+### 4.1 DC-01B 最终结果（当前结论）
+
+- 环境：`dc01b-venv`，Python `3.12.13`、pytest `9.1.1`、pytest-asyncio `1.4.0`、Anthropic `0.116.0`，`pip check` 通过。
+- 绑定提交：`ebd5003a91996cf2a75814597c23806df0e88543`，Git tree `63e3e882ab47ee7618242f624c07bbeb77d658c0`。
+- 收集与覆盖：`4314 tests collected`；20 个顺序隔离批次，逐节点清单无缺失；JUnit 合计 `tests=4314, failures=0, errors=0, skipped=176`。
+- 最终结果：**4138 passed、176 skipped、0 failed、0 errors**，运行 18:57:04–19:50:29 +08:00（约 3204.8 秒）。
+- 跳过构成：83 个 `WinError 1314` 符号链接权限、6 个其他符号链接平台边界；其余为 macOS seatbelt/LaunchAgent、POSIX 权限/PTY/fcntl、POSIX shell 脚本、未启用写围栏后端或可选 `tiktoken` 等；均保留明确原因。
+- 首次绑定 `f747bfe` 的全量结果为 `4136 passed / 176 skipped / 2 failed`；最小修复提交 `ebd5003` 后全量重跑通过。该次运行初版 `summary.json` 未纳入失败的 `batch-10`，失败总数按 20 份批次日志汇总。失败证据保留在 `...\dc01b-evidence\final-f747bfe\`，最终证据在 `...\final-ebd5003\`。
+- 双 SDK Provider 矩阵：`anthropic 0.116.0` 与 `2.21.0` 各 **53 passed**（`provider-locked.log`、`provider-221.log`）。
+- Ruff 未安装于该隔离 venv，`ruff check` 标为 **NOT VERIFIED**；全部改动 Python 文件 `py_compile` 通过。
+
+### 4.2 DC-01 原始基线（历史记录）
 
 测试解释器：`C:\Users\33286\WorkBuddy\2026-12-14-16-51-24\dc01-venv\Scripts\python.exe`（pytest 9.2.0、pytest-asyncio 1.5.0、anthropic 2.21.0）。日志位于 `C:\Users\33286\WorkBuddy\2026-12-14-16-51-24\`。
 
@@ -59,6 +73,30 @@
 - 未取得全量 4310 条的完整通过/失败结果，属于本轮未验证项。
 
 ## 5. Desktop 验证实测（隔离副本）
+
+### 5.1 DC-01B 最终重建（当前结论）
+
+工作目录：`D:\UserData\Temp\dc01b-build\desktop`。隔离树与源码树逐文件比较 1190 个 tracked files，`mismatches=0`；源码清单 SHA-256 `05ce06bfc191b9b067ef906071980221827a3384292db028ce527c339a294124`。
+
+最终 14 个命令全部 exit 0：
+
+- `npm ci --prefer-offline`、`setup:sidecar`、`check:version`、`check:tauri`、`check:protocol`、`typecheck`、`lint`；
+- Vitest **63 files / 448 tests passed**；Vite build 通过；
+- sidecar PyInstaller build 通过；venv 为 Python `3.12.13` + `anthropic 0.116.0`，`pip check` 通过；
+- `cargo fmt --check`、`cargo test --locked`（**5 passed**）、`cargo clippy --all-targets -- -D warnings` 通过；
+- Tauri NSIS 构建通过。首次环境 bootstrap 因 `py -3.12` 别名缺失而失败（`setup-attempt1.log`），显式指定 uv 管理的 Python 3.12.13 后最终重跑通过。
+
+最终产物：
+
+| 产物 | 大小 | SHA-256 |
+| --- | ---: | --- |
+| `build/sidecar/dist/deepcode-app-server/deepcode-app-server.exe` | 12,840,035 bytes | `266342bc60ba4f2a6ab7320da005b20c251e46f554a4c37fbffd6c48f7a710ac` |
+| `src-tauri/target/release/deepcode-desktop.exe` | 14,539,264 bytes | `b152c6606b33ccebeeb8e72c9ad7de8995c3b5a5b42e5d3faf605249d12d8264` |
+| `src-tauri/target/release/bundle/nsis/DeepCode_0.1.0_x64-setup.exe` | 29,767,740 bytes | `b008acc4fbe7592e0652e53aa3011e08796cb8ea9a617c73da2d1f7ef61d7b8f` |
+
+sidecar 产物与 `src-tauri/target/release/app-server/deepcode-app-server.exe` 哈希一致（均 `266342bc...a710ac`）。以上仍只证明构建成功，未执行干净机安装。
+
+### 5.2 DC-01 原始构建（历史记录）
 
 工作目录：`D:\UserData\Temp\deepcode-dc01-desktop-copy\desktop`。
 
@@ -120,12 +158,23 @@ cargo test --manifest-path src-tauri/Cargo.toml
 cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 ```
 
-（`scripts/ci/requirements.lock` 与 `requirements.txt` 的实际安装组合以 CI workflow 为准；上例为本轮可复现的近似命令，首次在带 `anthropic 2.21.0` 的环境运行时预计仍出现那 3 个 Anthropic 测试失败。）
+（`scripts/ci/requirements.lock` 与 `requirements.txt` 的实际安装组合以 CI workflow 为准。上述 Bash 块保留为原始环境搭建示意；DC-01B 最终证据由以下 PowerShell 命令在锁定目录复跑，原始脚本和输出位于 `dc01b-evidence`：）
 
-## 7. 未验证 / 已知限制
+```powershell
+git checkout ebd5003a91996cf2a75814597c23806df0e88543
 
-1. 未执行全量 Python 套件（4310 条）并归档 JUnit；仅完成收集与上表定向套件。
-2. 未在干净 Windows 机器上安装 `DeepCode_0.1.0_x64-setup.exe` 并启动验证；本轮只确认构建成功与产物哈希。
-3. 未验证真实 sidecar 与 UI 运行时的账号/模型联网调用、桌面 UI 交互、支付或更新端点。
+& 'C:\Users\33286\WorkBuddy\2026-12-14-16-51-24\dc01b-venv\Scripts\python.exe' -X utf8 `
+  'C:\Users\33286\WorkBuddy\2026-12-14-16-51-24\dc01b-evidence\final_runner.py'
+& 'C:\Users\33286\WorkBuddy\2026-12-14-16-51-24\dc01b-venv\Scripts\python.exe' -X utf8 `
+  'C:\Users\33286\WorkBuddy\2026-12-14-16-51-24\dc01b-evidence\sync_build_source.py'
+& 'C:\Users\33286\WorkBuddy\2026-12-14-16-51-24\dc01b-venv\Scripts\python.exe' -X utf8 `
+  'C:\Users\33286\WorkBuddy\2026-12-14-16-51-24\dc01b-evidence\run_final_build.py'
+```
+
+## 7. DC-01B 后仍未验证 / 已知限制
+
+1. 最终全量 Python 已执行并归档 JUnit：4314 tests / 4138 passed / 176 skipped / 0 failed / 0 errors；跳过项为平台、符号链接权限、未启用写围栏后端或可选依赖边界，需要在对应平台单独复验。
+2. 未在干净 Windows 机器上安装最终 `DeepCode_0.1.0_x64-setup.exe` 并启动验证；本轮只确认构建成功、sidecar 资源一致与产物哈希。
+3. 未验证真实 sidecar 与 UI 运行时的账号/模型联网调用、桌面 UI 交互、支付或更新端点；公网 MCP 健康与协议探针不等同于业务 E2E。
 4. WSL 不可用；所有 Bash 命令需通过 Git Bash 运行，Windows 原生路径与 bash 语义差异已在 TD-10/TD-20 记录。
-5. 源码快照无 Git 元数据，无法将“基线通过”绑定到某个 commit。
+5. Ruff 未安装于最终 Python venv，`ruff check` 未验证；已跟踪源码基线已绑定 `ebd5003`，验证前后工作树 clean。
