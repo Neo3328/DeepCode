@@ -6,7 +6,7 @@
 
 **把编辑器里打开的项目，连接到你常用的 AI 客户端。**
 
-[![Desktop 0.8.3 r6](https://img.shields.io/badge/Desktop-0.8.3_r6-2563EB?style=flat-square)](https://github.com/Neo3328/DeepCode/releases/tag/desktop-v0.8.3-r6)
+[![Desktop 0.8.3 r7](https://img.shields.io/badge/Desktop-0.8.3_r7-2563EB?style=flat-square)](https://github.com/Neo3328/DeepCode/releases/tag/desktop-v0.8.3-r7)
 ![Windows x64](https://img.shields.io/badge/Windows-x64-334155?style=flat-square)
 ![MCP Streamable HTTP](https://img.shields.io/badge/MCP-Streamable_HTTP-087F73?style=flat-square)
 
@@ -24,7 +24,7 @@ DeepCode 将代码编辑器、聊天和 **Bridge** 放在同一个桌面应用�
 
 | 你想做什么 | 选择 |
 | --- | --- |
-| 使用编辑器、聊天和完整的 Bridge 工作区工具 | [DeepCode Desktop r6 · Windows x64][setup] |
+| 使用编辑器、聊天和完整的 Bridge 工作区工具 | [DeepCode Desktop r7 · Windows x64][setup] |
 | 只需要本地文件工具，客户端使用标准输入输出（stdio） | [独立本地 MCP 1.0.0][standalone]，不含桌面编辑器 |
 
 **连接方式二选一**：客户端与 DeepCode 在同一台电脑上时，选择上方的本机路径；跨设备时，选择下方的隧道路径。
@@ -40,14 +40,26 @@ flowchart LR
 
 ### 第一次连接：只在本机使用
 
-1. 下载并运行 [`DeepCode-Desktop-0.8.3-r6-win-x64-Setup.exe`][setup]，从开始菜单打开 **DeepCode Desktop**。
+1. 下载并运行 [`DeepCode-Desktop-0.8.3-r7-win-x64-Setup.exe`][setup]，从开始菜单打开 **DeepCode Desktop**。
 2. 打开你信任的项目文件夹。首次试用时，可以新建一个只含 `README.md` 的测试目录。
 3. 在聊天面板打开 **Bridge**，勾选 **仅本机连接**，再点击 **启动 Bridge**。此模式只监听 `127.0.0.1`，不需要公网隧道。
 4. 在同一台电脑的 MCP 客户端中新建连接，传输方式选择 **Streamable HTTP**，将 Bridge 显示的完整地址粘贴到 URL 栏。
 5. 刷新客户端的工具列表，确认能看到 `list_directory` 和 `read_files`，然后尝试下面的只读示例。
 
-> [!IMPORTANT]
-> r6 默认**未勾选**「仅本机连接」。只在本机使用时，请先勾选再启动。Bridge 能修改文件、运行终端命令，请勿公开完整连接地址，也不要把它贴到 Issue 或截图里。
+### 打开文件夹后 Bridge 报 429 怎么办？
+
+日志先出现 `local health verified`，随后出现 `quick tunnel provisioning failed with status 429`，说明当时本机检查通过，但 Cloudflare 限制了临时公网地址的申请。无需删除项目或重新安装。
+
+1. **本机使用**：打开自己的项目，停止 Bridge，勾选「仅本机连接」，再点「启动 Bridge」。r7 新安装默认勾选，升级会保留原有选择。
+2. **检查连接**：状态应为运行中，地址以 `http://127.0.0.1:` 开头。将完整地址更新到同一台电脑上的 MCP 客户端，尝试列出目录。
+3. **远程使用**：本机地址不能跨设备使用。不要反复点击重试。等限流解除后取消勾选并重启 Bridge，或配置自己的固定隧道。
+4. **仍然失败**：在「视图 → 输出」选择 DeepCode，查看最新的第一条错误。若本地检查也未通过，请先核对已打开文件夹、工作区信任状态和端口占用。
+
+### 如何恢复白色界面？
+
+r7 默认使用 DeepCode Seabreeze 浅色主题。若旧版已指定深色，按 Ctrl+K，松开后按 Ctrl+T，选择 **Light 2026**。如重启后又变黑，打开设置，关闭 `window.autoDetectColorScheme`，检查项目的 `workbench.colorTheme` 是否覆盖用户设置。
+
+> Bridge 能修改文件、运行终端命令，请勿公开完整连接地址，也不要把它贴到 Issue 或截图里。
 
 ### 从其他设备连接
 
@@ -75,7 +87,7 @@ flowchart LR
 
 ## 工具清单
 
-r6 桌面版在本地测试工作区中返回了 **17 个工具**。下表按用途分组，实际可见列表以当前工作区和客户端为准。
+r7 桌面版在本地测试工作区中返回了 **17 个工具**。下表按用途分组，实际可见列表以当前工作区和客户端为准。
 
 | 用途 | 工具 |
 | --- | --- |
@@ -99,9 +111,9 @@ r6 桌面版在本地测试工作区中返回了 **17 个工具**。下表按用
 }
 ```
 
-| 配置项 | r6 默认值 | 说明 |
+| 配置项 | r7 默认值 | 说明 |
 | --- | --- | --- |
-| `deepcode.bridge.localOnly` | `false` | 设为 `true` 后仅监听本机；停止并重新启动 Bridge 后生效 |
+| `deepcode.bridge.localOnly` | `true` | 设为 `true` 后仅监听本机；停止并重新启动 Bridge 后生效 |
 | `deepcode.bridge.workspaceScope` | `"workspace"` | 文件工具默认面向工作区；`"device"` 扩大文件访问范围 |
 | `deepcode.bridge.persistentMode` | `false` | 是否随 DeepCode 启动 Bridge |
 | `deepcode.bridge.tunnelProvider` | `"cloudflare"` | 公网模式可选 `cloudflare`、`cloudflare-named`、`ngrok` |
@@ -113,11 +125,11 @@ r6 桌面版在本地测试工作区中返回了 **17 个工具**。下表按用
 
 ## 验证结果
 
-以下是 **Windows x64 桌面版 r6** 的本机测试记录。测试使用隔离配置和测试工作区，不需要 Bridge 账号。
+以下是 **Windows x64 桌面版 r7** 的本机测试记录。测试使用隔离配置和测试工作区，不需要 Bridge 账号。
 
 | 检查项 | 实测结果 |
 | --- | --- |
-| 从 r5 覆盖安装 r6 | 安装程序退出码为 `0`，安装后的桌面端成功加载更新命令 |
+| 全新安装 r7 | 安装程序退出码为 `0`，安装后的桌面端成功加载更新命令 |
 | Bridge 生命周期 | 启动、停止、再次启动通过 |
 | MCP 握手与工具发现 | `initialize`、`tools/list` 均返回 HTTP 200，列出 17 个工具 |
 | 文件操作 | 列目录、读取、写入补丁、再次读取并核对内容通过 |
@@ -126,21 +138,21 @@ r6 桌面版在本地测试工作区中返回了 **17 个工具**。下表按用
 工具发现不代表逐项功能测试。上述结果不涵盖全部 17 个工具、所有公网隧道或第三方模型。
 
 <details>
-<summary>核对 r6 安装包的 SHA-256</summary>
+<summary>核对 r7 安装包的 SHA-256</summary>
 
 在安装包所在目录打开 PowerShell：
 
 ```powershell
-(Get-FileHash -Algorithm SHA256 -LiteralPath '.\DeepCode-Desktop-0.8.3-r6-win-x64-Setup.exe').Hash
+(Get-FileHash -Algorithm SHA256 -LiteralPath '.\DeepCode-Desktop-0.8.3-r7-win-x64-Setup.exe').Hash
 ```
 
 预期结果（不区分大小写）：
 
 ```text
-a8131bce7e6c7aed0b28117b6b5e73589a8eb0fad9c7bcec361d491e15a3b7cc
+e96199c3c267f12bb6b18429e0a2a9d8790758d279437263ddb5eb27d8bcda66
 ```
 
-此摘要仅适用于 r6。其他版本请核对对应的 [发布记录][releases]。
+此摘要仅适用于 r7。其他版本请核对对应的 [发布记录][releases]。
 
 </details>
 
@@ -150,7 +162,7 @@ a8131bce7e6c7aed0b28117b6b5e73589a8eb0fad9c7bcec361d491e15a3b7cc
 
 - **发现新版本**：查看版本号、更新说明和包大小，选择下载、稍后提醒或跳过此版本。
 - **下载与校验**：带更新签名的版本支持应用内下载、查看进度和取消。客户端验证 Ed25519 发布签名和安装包 SHA-256；没有更新签名时可前往 GitHub 发布页。
-- **安装**：校验通过后点击 **定位安装包**，保存工作并退出 DeepCode，运行安装程序后重新打开应用。r6 不会静默安装或强制重启。
+- **安装**：校验通过后点击 **定位安装包**，保存工作并退出 DeepCode，运行安装程序后重新打开应用。r7 不会静默安装或强制重启。
 
 ## 仓库结构
 
@@ -185,8 +197,8 @@ DeepCode/
 
 </details>
 
-[setup]: https://github.com/Neo3328/DeepCode/releases/download/desktop-v0.8.3-r6/DeepCode-Desktop-0.8.3-r6-win-x64-Setup.exe
-[release]: https://github.com/Neo3328/DeepCode/releases/tag/desktop-v0.8.3-r6
+[setup]: https://github.com/Neo3328/DeepCode/releases/download/desktop-v0.8.3-r7/DeepCode-Desktop-0.8.3-r7-win-x64-Setup.exe
+[release]: https://github.com/Neo3328/DeepCode/releases/tag/desktop-v0.8.3-r7
 [releases]: https://github.com/Neo3328/DeepCode/releases
 [standalone]: https://github.com/Neo3328/DeepCode/releases/tag/local-mcp-v1.0.0
 [issues]: https://github.com/Neo3328/DeepCode/issues
